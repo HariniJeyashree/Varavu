@@ -1,0 +1,38 @@
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: varavu-backend
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=sqlite:///./varavu.db
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - WISPR_API_KEY=${WISPR_API_KEY:-}
+      - STT_PROVIDER=${STT_PROVIDER:-auto}
+      - AI_PROVIDER=${AI_PROVIDER:-demo}
+    volumes:
+      - varavu-data:/app
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: varavu-frontend
+    ports:
+      - "3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  varavu-data:

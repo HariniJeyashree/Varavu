@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+backend/.venv/
+backend/__pycache__/
+backend/routes/__pycache__/
+backend/ai/__pycache__/
+*.db
+*.sqlite3
+backend/varavu.db
+
+# Node & Frontend
+node_modules/
+frontend/node_modules/
+dist/
+frontend/dist/
+.DS_Store
+
+# Environment
+.env
+*.local
+
+# Logs
+*.log
