@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { VoiceProcessResponse } from '../types';
-import { api } from '../api/client';
+import { api, DEFAULT_BUSINESS_ID } from '../api/client';
 import { useApp } from '../context/AppContext';
 
 interface Props {
@@ -11,11 +11,11 @@ interface Props {
 
 export const VoiceConfirmationModal: React.FC<Props> = ({ data, onClose, onSuccess }) => {
   const { business, showToast, refreshData } = useApp();
-  const [isEditing, setIsEditing] = useState(false);
+  const hasZeroPriceItems = data.items?.some((it) => it.unit_price <= 0) ?? false;
+  const [isEditing, setIsEditing] = useState(hasZeroPriceItems);
   const [isSaving, setIsSaving] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
 
-  // Editable local state
   const [items, setItems] = useState(data.items || []);
   const [totalAmount, setTotalAmount] = useState(data.total_amount);
   const [amountPaid, setAmountPaid] = useState(data.amount_received ?? data.total_amount);
@@ -23,35 +23,53 @@ export const VoiceConfirmationModal: React.FC<Props> = ({ data, onClose, onSucce
   const [paymentMethod, setPaymentMethod] = useState(data.payment_method || 'cash');
   const [customerName, setCustomerName] = useState(data.customer_name || '');
   const [customerId, setCustomerId] = useState(data.customer_id || '');
+  const [needsClarification, setNeedsClarification] = useState(data.requires_clarification);
 
-  // Handle clarification selection
   const handleClarificationSelect = (opt: string) => {
     setCustomerName(opt);
-    data.requires_clarification = false;
+    setCustomerId('');
+    setNeedsClarification(false);
   };
 
-  const handleItemQtyChange = (index: number, newQty: number) => {
-    const updated = [...items];
-    updated[index].quantity = Math.max(1, newQty);
-    updated[index].subtotal = updated[index].quantity * updated[index].unit_price;
-    setItems(updated);
-
-    const newTotal = updated.reduce((sum, it) => sum + it.subtotal, 0);
-    setTotalAmount(newTotal);
-    if (paymentMethod === 'cash') {
-      setAmountPaid(newTotal);
-      setAmountDue(0);
-    } else if (paymentMethod === 'credit') {
+  const syncTotals = (nextTotal: number, method = paymentMethod) => {
+    const safeTotal = Math.max(0, nextTotal);
+    setTotalAmount(safeTotal);
+    if (method === 'credit') {
       setAmountPaid(0);
-      setAmountDue(newTotal);
+      setAmountDue(safeTotal);
+    } else {
+      setAmountPaid(safeTotal);
+      setAmountDue(0);
     }
   };
 
+  const handleItemChange = (index: number, newQty: number, newPrice?: number) => {
+    const updated = items.map((it, idx) => {
+      if (idx !== index) return it;
+      const qty = Math.max(1, newQty);
+      const price = Math.max(0, newPrice ?? it.unit_price);
+      return { ...it, quantity: qty, unit_price: price, subtotal: qty * price };
+    });
+    setItems(updated);
+    syncTotals(updated.reduce((sum, it) => sum + it.subtotal, 0));
+  };
+
   const handleConfirmSave = async () => {
+    if ((data.intent === 'record_credit' || paymentMethod === 'credit') && !customerName.trim()) {
+      showToast('Please select or enter a customer name for credit (Udhaar)', 'error');
+      setIsEditing(true);
+      return;
+    }
+    if (totalAmount <= 0) {
+      showToast('Please enter an amount greater than ₹0 before saving', 'error');
+      setIsEditing(true);
+      return;
+    }
+
     setIsSaving(true);
     try {
       await api.confirmVoice({
-        business_id: business?.id || 'demo-biz-varavu-001',
+        business_id: business?.id || DEFAULT_BUSINESS_ID,
         intent: data.intent,
         items,
         total_amount: totalAmount,
@@ -63,17 +81,17 @@ export const VoiceConfirmationModal: React.FC<Props> = ({ data, onClose, onSucce
         original_transcript: data.original_transcript,
         expense_category: data.expense_category,
         expense_amount: totalAmount,
-        expense_description: data.original_transcript
+        expense_description: data.original_transcript,
       });
 
       setIsSaved(true);
       showToast(`Saved to today's ledger (₹${Math.round(totalAmount)})`, 'success');
+      onSuccess();
       await refreshData();
 
       setTimeout(() => {
-        onSuccess();
         onClose();
-      }, 1500);
+      }, 1200);
     } catch (err: any) {
       showToast(err.message || 'Failed to save transaction', 'error');
       setIsSaving(false);
@@ -81,13 +99,15 @@ export const VoiceConfirmationModal: React.FC<Props> = ({ data, onClose, onSucce
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-on-surface/40 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in">
-      <div 
+    <div
+      className="fixed inset-0 z-50 bg-on-surface/40 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in"
+      onClick={() => { if (!isSaving) onClose(); }}
+    >
+      <div
         className="w-full max-w-lg bg-surface-container-lowest rounded-3xl shadow-2xl border border-surface-container-high/60 overflow-hidden flex flex-col max-h-[90vh] animate-scale-up"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Modal Header */}
-        <div className="p-5 pb-3 flex items-center justify-between border-b border-surface-container-high/40 bg-surface-container-low/40">
+        <div className="p-5 pb-3 flex items-center justify-between border-b border-surface-container-high/40 bg-surface-container-low/40 shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-primary-container text-on-primary flex items-center justify-center">
               <span className="material-symbols-outlined text-[20px]">
@@ -103,7 +123,8 @@ export const VoiceConfirmationModal: React.FC<Props> = ({ data, onClose, onSucce
               </span>
             </div>
           </div>
-          <button 
+          <button
+            type="button"
             onClick={onClose}
             className="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-on-surface"
           >
@@ -111,20 +132,15 @@ export const VoiceConfirmationModal: React.FC<Props> = ({ data, onClose, onSucce
           </button>
         </div>
 
-        {/* Modal Body */}
         <div className="p-5 overflow-y-auto flex flex-col gap-4">
-          {/* Spoken Transcript Bubble */}
           <div className="p-3.5 rounded-2xl bg-surface-container-low border border-surface-container-high/60 flex flex-col gap-1">
             <span className="text-[11px] font-bold text-primary uppercase tracking-wider flex items-center gap-1">
               <span className="material-symbols-outlined text-[14px]">graphic_eq</span> Spoken Audio
             </span>
-            <p className="text-sm font-medium text-on-surface italic">
-              "{data.original_transcript}"
-            </p>
+            <p className="text-sm font-medium text-on-surface italic">"{data.original_transcript}"</p>
           </div>
 
-          {/* Clarification Box if Ambiguous */}
-          {data.requires_clarification && data.clarification_prompt && (
+          {needsClarification && data.clarification_prompt && (
             <div className="p-4 rounded-2xl bg-tertiary-fixed/40 border border-tertiary-fixed flex flex-col gap-2">
               <div className="flex items-center gap-2 text-on-tertiary-fixed font-semibold text-sm">
                 <span className="material-symbols-outlined text-[20px] text-tertiary">help</span>
@@ -135,6 +151,7 @@ export const VoiceConfirmationModal: React.FC<Props> = ({ data, onClose, onSucce
                   {data.clarification_options.map((opt) => (
                     <button
                       key={opt}
+                      type="button"
                       onClick={() => handleClarificationSelect(opt)}
                       className={`px-3 py-1.5 rounded-xl text-xs font-semibold shadow-xs flex items-center gap-1 transition-all ${
                         customerName === opt
@@ -151,7 +168,6 @@ export const VoiceConfirmationModal: React.FC<Props> = ({ data, onClose, onSucce
             </div>
           )}
 
-          {/* Warnings (Stock shortages, etc.) */}
           {data.warnings && data.warnings.length > 0 && (
             <div className="p-3 rounded-xl bg-error-container/40 border border-error-container text-on-error-container text-xs flex items-center gap-2">
               <span className="material-symbols-outlined text-[18px] text-error shrink-0">warning</span>
@@ -159,7 +175,6 @@ export const VoiceConfirmationModal: React.FC<Props> = ({ data, onClose, onSucce
             </div>
           )}
 
-          {/* Items Table / Breakdown */}
           {items.length > 0 ? (
             <div className="flex flex-col rounded-2xl bg-surface-container-low p-3.5 gap-2.5">
               <span className="text-xs font-bold text-on-surface-variant uppercase tracking-wider">
@@ -171,24 +186,49 @@ export const VoiceConfirmationModal: React.FC<Props> = ({ data, onClose, onSucce
                     <div className="flex flex-col min-w-0">
                       <span className="font-semibold text-sm text-on-surface truncate">
                         {it.product_name}
+                        {!it.matched && (
+                          <span className="ml-1.5 text-[10px] font-bold text-tertiary bg-tertiary-fixed px-1.5 py-0.5 rounded">
+                            Unlisted
+                          </span>
+                        )}
                       </span>
-                      <span className="text-xs text-on-surface-variant">
-                        ₹{it.unit_price} per {it.unit}
-                      </span>
+                      {isEditing ? (
+                        <div className="flex items-center gap-1 mt-0.5 text-xs text-on-surface-variant">
+                          <span>₹</span>
+                          <input
+                            type="number"
+                            min="0"
+                            value={it.unit_price}
+                            onChange={(e) => handleItemChange(idx, it.quantity, Number(e.target.value))}
+                            className="w-14 bg-surface-container-lowest rounded border border-surface-container-high px-1.5 py-0.5 text-xs font-bold text-on-surface"
+                          />
+                          <span>per {it.unit}</span>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-on-surface-variant">₹{it.unit_price} per {it.unit}</span>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-3 shrink-0">
                       {isEditing ? (
                         <div className="flex items-center gap-1.5 bg-surface-container-lowest rounded-lg border border-surface-container-high px-2 py-1">
                           <button
-                            onClick={() => handleItemQtyChange(idx, it.quantity - 1)}
+                            type="button"
+                            onClick={() => handleItemChange(idx, it.quantity - 1)}
                             className="w-5 h-5 rounded flex items-center justify-center font-bold text-on-surface hover:bg-surface-container"
                           >
                             -
                           </button>
-                          <span className="w-8 text-center font-bold text-xs">{it.quantity}</span>
+                          <input
+                            type="number"
+                            min="1"
+                            value={it.quantity}
+                            onChange={(e) => handleItemChange(idx, Number(e.target.value) || 1)}
+                            className="w-12 text-center font-bold text-xs bg-transparent focus:outline-none"
+                          />
                           <button
-                            onClick={() => handleItemQtyChange(idx, it.quantity + 1)}
+                            type="button"
+                            onClick={() => handleItemChange(idx, it.quantity + 1)}
                             className="w-5 h-5 rounded flex items-center justify-center font-bold text-on-surface hover:bg-surface-container"
                           >
                             +
@@ -209,7 +249,6 @@ export const VoiceConfirmationModal: React.FC<Props> = ({ data, onClose, onSucce
 
               <div className="h-px bg-surface-container-high my-1"></div>
 
-              {/* Financial Totals */}
               <div className="flex items-center justify-between font-headline font-bold text-base text-primary">
                 <span>Calculated Total</span>
                 <span className="tabular-nums">₹{Math.round(totalAmount)}</span>
@@ -226,15 +265,24 @@ export const VoiceConfirmationModal: React.FC<Props> = ({ data, onClose, onSucce
               )}
             </div>
           ) : (
-            /* Single Amount / Expense / Payment View */
             <div className="flex flex-col rounded-2xl bg-surface-container-low p-4 gap-2">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium text-on-surface-variant">
                   {data.intent === 'record_expense' ? 'Expense Amount' : 'Amount'}
                 </span>
-                <span className="font-headline font-bold text-xl text-primary tabular-nums">
-                  ₹{Math.round(totalAmount)}
-                </span>
+                {isEditing ? (
+                  <input
+                    type="number"
+                    min="1"
+                    value={totalAmount}
+                    onChange={(e) => syncTotals(Number(e.target.value))}
+                    className="w-28 text-right bg-surface-container-lowest rounded-lg px-2.5 py-1 font-headline font-bold text-lg text-primary border border-surface-container-high focus:outline-none"
+                  />
+                ) : (
+                  <span className="font-headline font-bold text-xl text-primary tabular-nums">
+                    ₹{Math.round(totalAmount)}
+                  </span>
+                )}
               </div>
               {data.expense_category && (
                 <div className="flex items-center justify-between text-xs text-on-surface-variant">
@@ -245,7 +293,6 @@ export const VoiceConfirmationModal: React.FC<Props> = ({ data, onClose, onSucce
             </div>
           )}
 
-          {/* Customer / Payment Method Details */}
           <div className="grid grid-cols-2 gap-2.5">
             <div className="flex flex-col gap-1 p-3 rounded-xl bg-surface-container-low">
               <span className="text-[11px] font-semibold text-on-surface-variant">Customer</span>
@@ -253,7 +300,10 @@ export const VoiceConfirmationModal: React.FC<Props> = ({ data, onClose, onSucce
                 <input
                   type="text"
                   value={customerName}
-                  onChange={(e) => setCustomerName(e.target.value)}
+                  onChange={(e) => {
+                    setCustomerName(e.target.value);
+                    setCustomerId('');
+                  }}
                   placeholder="Optional customer"
                   className="bg-surface-container-lowest rounded-lg px-2 py-1 text-xs border border-surface-container-high focus:outline-none"
                 />
@@ -272,13 +322,7 @@ export const VoiceConfirmationModal: React.FC<Props> = ({ data, onClose, onSucce
                   onChange={(e) => {
                     const m = e.target.value;
                     setPaymentMethod(m);
-                    if (m === 'credit') {
-                      setAmountPaid(0);
-                      setAmountDue(totalAmount);
-                    } else {
-                      setAmountPaid(totalAmount);
-                      setAmountDue(0);
-                    }
+                    syncTotals(totalAmount, m);
                   }}
                   className="bg-surface-container-lowest rounded-lg px-2 py-1 text-xs border border-surface-container-high focus:outline-none"
                 >
@@ -294,7 +338,6 @@ export const VoiceConfirmationModal: React.FC<Props> = ({ data, onClose, onSucce
             </div>
           </div>
 
-          {/* Success Banner */}
           {isSaved && (
             <div className="p-3.5 rounded-2xl bg-secondary-container text-on-secondary-container flex items-center gap-2.5 animate-fade-in">
               <span className="material-symbols-outlined text-[24px]">verified</span>
@@ -305,11 +348,11 @@ export const VoiceConfirmationModal: React.FC<Props> = ({ data, onClose, onSucce
           )}
         </div>
 
-        {/* Modal Actions */}
-        <div className="p-5 pt-3 border-t border-surface-container-high/40 bg-surface-container-lowest flex flex-col gap-2.5">
+        <div className="p-5 pt-3 border-t border-surface-container-high/40 bg-surface-container-lowest flex flex-col gap-2.5 shrink-0">
           {!isSaved && (
             <>
               <button
+                type="button"
                 disabled={isSaving}
                 onClick={handleConfirmSave}
                 className="w-full min-h-[48px] rounded-xl bg-primary-container text-on-primary font-headline font-bold text-sm shadow-md flex items-center justify-center gap-2 active:scale-[0.98] transition-all hover:bg-primary disabled:opacity-50"
@@ -329,6 +372,7 @@ export const VoiceConfirmationModal: React.FC<Props> = ({ data, onClose, onSucce
                 </button>
                 <button
                   type="button"
+                  disabled={isSaving}
                   onClick={onClose}
                   className="min-h-[44px] rounded-xl bg-surface-container-low text-on-surface-variant text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-surface-container transition-colors"
                 >

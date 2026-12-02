@@ -9,8 +9,13 @@ from routes import (
     notification_routes, setting_routes
 )
 
-# Ensure database tables exist and seed demo business
+# Ensure database tables and lightweight schema migrations exist, then seed demo business
 Base.metadata.create_all(bind=engine)
+with engine.begin() as _conn:
+    if engine.dialect.name == "sqlite":
+        cols = [row[1] for row in _conn.exec_driver_sql("PRAGMA table_info(transaction_items)").fetchall()]
+        if "product_name" not in cols:
+            _conn.exec_driver_sql("ALTER TABLE transaction_items ADD COLUMN product_name VARCHAR(150)")
 _init_db = SessionLocal()
 try:
     seed_database(_init_db)

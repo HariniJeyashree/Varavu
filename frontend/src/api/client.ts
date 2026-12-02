@@ -1,256 +1,161 @@
 import {
-  Business, Product, Customer, Transaction, Expense,
-  DashboardSummary, VoiceProcessResponse, SmartAlert
+  Business, Customer, DashboardSummary, Expense, Product, SmartAlert, Transaction, VoiceProcessResponse
 } from '../types';
+import { extractErrorMessage } from '../utils/helpers';
 
 const API_BASE = '/api';
+const BIZ_STORAGE_KEY = 'varavu_business_id';
+export const DEFAULT_BUSINESS_ID = 'demo-biz-varavu-001';
 
-export const api = {
-  // Auth & Onboarding
-  async demoLogin(): Promise<Business> {
-    const res = await fetch(`${API_BASE}/auth/demo-login`, { method: 'POST' });
-    if (!res.ok) throw new Error('Failed to load demo business');
-    return res.json();
-  },
+class ApiClient {
+  private businessId: string;
 
-  async onboard(data: { business_name: string; business_type: string; owner_name: string; preferred_language: string }): Promise<Business> {
-    const res = await fetch(`${API_BASE}/auth/onboarding`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
+  constructor() {
+    this.businessId =
+      (typeof window !== 'undefined' && localStorage.getItem(BIZ_STORAGE_KEY)) || DEFAULT_BUSINESS_ID;
+  }
+
+  getBusinessId(): string {
+    return this.businessId;
+  }
+
+  setBusinessId(id: string): void {
+    this.businessId = id || DEFAULT_BUSINESS_ID;
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(BIZ_STORAGE_KEY, this.businessId);
+    }
+  }
+
+  private async request<T>(
+    path: string,
+    opts: {
+      method?: string;
+      body?: unknown;
+      params?: Record<string, string | undefined>;
+      withBusinessId?: boolean;
+      fallbackError?: string;
+    } = {}
+  ): Promise<T> {
+    const { method = 'GET', body, params = {}, withBusinessId = true, fallbackError = 'Request failed' } = opts;
+    const search = new URLSearchParams();
+    if (withBusinessId) search.set('business_id', this.businessId);
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== '') search.set(k, v);
     });
-    if (!res.ok) throw new Error('Failed to onboard');
-    return res.json();
-  },
+    const qs = search.toString();
+    const url = `${API_BASE}${path}${qs ? `?${qs}` : ''}`;
 
-  async getCurrentBusiness(): Promise<Business> {
-    const res = await fetch(`${API_BASE}/auth/current`);
-    if (!res.ok) throw new Error('Failed to fetch current business');
-    return res.json();
-  },
-
-  // Dashboard Summary
-  async getDashboardSummary(): Promise<DashboardSummary> {
-    const res = await fetch(`${API_BASE}/dashboard/summary`);
-    if (!res.ok) throw new Error('Failed to fetch dashboard summary');
-    return res.json();
-  },
-
-  // Voice Assistant
-  async processVoice(data: {
-    transcript?: string;
-    audio_base64?: string;
-    audio_mime?: string;
-    language_hint?: string;
-    business_id: string;
-  }): Promise<VoiceProcessResponse> {
-    const res = await fetch(`${API_BASE}/voice/process`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
+    const res = await fetch(url, {
+      method,
+      headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
     });
-    if (!res.ok) throw new Error('Failed to process voice instruction');
-    return res.json();
-  },
 
-  async confirmVoice(data: any): Promise<{ success: boolean; message: string; entity_id?: string }> {
-    const res = await fetch(`${API_BASE}/voice/confirm`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
-    if (!res.ok) throw new Error('Failed to confirm transaction');
-    return res.json();
-  },
-
-  async getVoiceSamples(): Promise<any[]> {
-    const res = await fetch(`${API_BASE}/voice/samples`);
-    if (!res.ok) throw new Error('Failed to fetch voice samples');
-    return res.json();
-  },
-
-  // Transactions
-  async getTransactions(filterPeriod = 'Today', search?: string): Promise<Transaction[]> {
-    const params = new URLSearchParams({ filter_period: filterPeriod });
-    if (search) params.append('search', search);
-    const res = await fetch(`${API_BASE}/transactions?${params.toString()}`);
-    if (!res.ok) throw new Error('Failed to fetch transactions');
-    return res.json();
-  },
-
-  async createTransaction(data: any): Promise<Transaction> {
-    const res = await fetch(`${API_BASE}/transactions`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
-    if (!res.ok) throw new Error('Failed to create transaction');
-    return res.json();
-  },
-
-  async reverseTransaction(txId: string): Promise<any> {
-    const res = await fetch(`${API_BASE}/transactions/${txId}/reverse`, { method: 'POST' });
-    if (!res.ok) throw new Error('Failed to reverse transaction');
-    return res.json();
-  },
-
-  // Inventory
-  async getInventory(): Promise<Product[]> {
-    const res = await fetch(`${API_BASE}/inventory`);
-    if (!res.ok) throw new Error('Failed to fetch inventory');
-    return res.json();
-  },
-
-  async addProduct(data: any): Promise<Product> {
-    const res = await fetch(`${API_BASE}/inventory`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
-    if (!res.ok) throw new Error('Failed to add product');
-    return res.json();
-  },
-
-  async updateProduct(id: string, data: any): Promise<Product> {
-    const res = await fetch(`${API_BASE}/inventory/${id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
-    if (!res.ok) throw new Error('Failed to update product');
-    return res.json();
-  },
-
-  async restockProduct(id: string, data: { quantity: number; purchase_price?: number; notes?: string }): Promise<any> {
-    const res = await fetch(`${API_BASE}/inventory/${id}/restock`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
-    if (!res.ok) throw new Error('Failed to restock product');
-    return res.json();
-  },
-
-  async getProductMovements(id: string): Promise<any[]> {
-    const res = await fetch(`${API_BASE}/inventory/${id}/movements`);
-    if (!res.ok) throw new Error('Failed to fetch product movements');
-    return res.json();
-  },
-
-  // Customers & Credit
-  async getCustomers(): Promise<Customer[]> {
-    const res = await fetch(`${API_BASE}/customers`);
-    if (!res.ok) throw new Error('Failed to fetch customers');
-    return res.json();
-  },
-
-  async addCustomer(data: { name: string; phone_optional?: string; outstanding_balance?: number }): Promise<Customer> {
-    const res = await fetch(`${API_BASE}/customers`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
-    if (!res.ok) throw new Error('Failed to add customer');
-    return res.json();
-  },
-
-  async getCustomerLedger(customerId: string): Promise<any[]> {
-    const res = await fetch(`${API_BASE}/customers/${customerId}/ledger`);
-    if (!res.ok) throw new Error('Failed to fetch customer ledger');
-    return res.json();
-  },
-
-  async recordCustomerPayment(customerId: string, data: { amount: number; payment_method: string; notes?: string }): Promise<any> {
-    const res = await fetch(`${API_BASE}/customers/${customerId}/payment`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
-    if (!res.ok) throw new Error('Failed to record customer payment');
-    return res.json();
-  },
-
-  async getPaymentReminder(customerId: string, lang = 'Tamil'): Promise<any> {
-    const res = await fetch(`${API_BASE}/customers/${customerId}/reminder?lang=${lang}`);
-    if (!res.ok) throw new Error('Failed to generate reminder');
-    return res.json();
-  },
-
-  // Expenses
-  async getExpenses(filterPeriod = 'Today', category?: string): Promise<Expense[]> {
-    const params = new URLSearchParams({ filter_period: filterPeriod });
-    if (category) params.append('category', category);
-    const res = await fetch(`${API_BASE}/expenses?${params.toString()}`);
-    if (!res.ok) throw new Error('Failed to fetch expenses');
-    return res.json();
-  },
-
-  async addExpense(data: { category: string; amount: number; description?: string; payment_method: string }): Promise<Expense> {
-    const res = await fetch(`${API_BASE}/expenses`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
-    if (!res.ok) throw new Error('Failed to record expense');
-    return res.json();
-  },
-
-  async deleteExpense(id: string): Promise<any> {
-    const res = await fetch(`${API_BASE}/expenses/${id}`, { method: 'DELETE' });
-    if (!res.ok) throw new Error('Failed to delete expense');
-    return res.json();
-  },
-
-  // Insights & Reports
-  async getInsightsReport(): Promise<any> {
-    const res = await fetch(`${API_BASE}/insights/report`);
-    if (!res.ok) throw new Error('Failed to fetch insights report');
-    return res.json();
-  },
-
-  async queryAssistant(question: string, businessId: string): Promise<any> {
-    const res = await fetch(`${API_BASE}/insights/query`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question, business_id: businessId })
-    });
-    if (!res.ok) throw new Error('Failed to query assistant');
-    return res.json();
-  },
-
-  // Notifications & Alerts
-  async getNotifications(): Promise<SmartAlert[]> {
-    const res = await fetch(`${API_BASE}/notifications`);
-    if (!res.ok) throw new Error('Failed to fetch notifications');
-    return res.json();
-  },
-
-  // Settings
-  async getSettings(): Promise<any> {
-    const res = await fetch(`${API_BASE}/settings`);
-    if (!res.ok) throw new Error('Failed to fetch settings');
-    return res.json();
-  },
-
-  async updateSettings(data: any): Promise<any> {
-    const res = await fetch(`${API_BASE}/settings`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
-    if (!res.ok) throw new Error('Failed to update settings');
-    return res.json();
-  },
-
-  async resetDemo(): Promise<any> {
-    const res = await fetch(`${API_BASE}/settings/reset-demo`, { method: 'POST' });
-    if (!res.ok) throw new Error('Failed to reset demo');
-    return res.json();
-  },
-
-  async exportData(): Promise<any> {
-    const res = await fetch(`${API_BASE}/settings/export`);
-    if (!res.ok) throw new Error('Failed to export data');
+    if (!res.ok) {
+      const payload = await res.json().catch(() => null);
+      throw new Error(extractErrorMessage(payload, fallbackError));
+    }
     return res.json();
   }
-};
+
+  // Auth & Onboarding
+  demoLogin = () =>
+    this.request<Business>('/auth/demo-login', { method: 'POST', withBusinessId: false, fallbackError: 'Failed to load demo business' });
+
+  onboard = (data: { business_name: string; business_type: string; owner_name: string; preferred_language: string }) =>
+    this.request<Business>('/auth/onboarding', { method: 'POST', body: data, withBusinessId: false, fallbackError: 'Failed to onboard' });
+
+  getCurrentBusiness = () =>
+    this.request<Business>('/auth/current', { fallbackError: 'Failed to fetch current business' });
+
+  // Dashboard
+  getDashboardSummary = () =>
+    this.request<DashboardSummary>('/dashboard/summary', { fallbackError: 'Failed to fetch dashboard summary' });
+
+  // Voice Assistant
+  processVoice = (data: { transcript?: string; audio_base64?: string; audio_mime?: string; language_hint?: string; business_id: string }) =>
+    this.request<VoiceProcessResponse>('/voice/process', { method: 'POST', body: data, withBusinessId: false, fallbackError: 'Failed to process voice instruction' });
+
+  confirmVoice = (data: Record<string, unknown>) =>
+    this.request<{ success: boolean; message: string; entity_id?: string }>('/voice/confirm', { method: 'POST', body: data, withBusinessId: false, fallbackError: 'Failed to confirm transaction' });
+
+  getVoiceSamples = () =>
+    this.request<any[]>('/voice/samples', { withBusinessId: false, fallbackError: 'Failed to fetch voice samples' });
+
+  // Transactions
+  getTransactions = (filterPeriod = 'Today', search?: string) =>
+    this.request<Transaction[]>('/transactions', { params: { filter_period: filterPeriod, search }, fallbackError: 'Failed to fetch transactions' });
+
+  createTransaction = (data: Record<string, unknown>) =>
+    this.request<Transaction>('/transactions', { method: 'POST', body: data, fallbackError: 'Failed to create transaction' });
+
+  reverseTransaction = (txId: string) =>
+    this.request<any>(`/transactions/${txId}/reverse`, { method: 'POST', withBusinessId: false, fallbackError: 'Failed to reverse transaction' });
+
+  // Inventory
+  getInventory = () =>
+    this.request<Product[]>('/inventory', { fallbackError: 'Failed to fetch inventory' });
+
+  addProduct = (data: Record<string, unknown>) =>
+    this.request<Product>('/inventory', { method: 'POST', body: data, fallbackError: 'Failed to add product' });
+
+  updateProduct = (id: string, data: Record<string, unknown>) =>
+    this.request<Product>(`/inventory/${id}`, { method: 'PUT', body: data, withBusinessId: false, fallbackError: 'Failed to update product' });
+
+  restockProduct = (id: string, data: { quantity: number; purchase_price?: number; notes?: string }) =>
+    this.request<any>(`/inventory/${id}/restock`, { method: 'POST', body: data, withBusinessId: false, fallbackError: 'Failed to restock product' });
+
+  getProductMovements = (id: string) =>
+    this.request<any[]>(`/inventory/${id}/movements`, { withBusinessId: false, fallbackError: 'Failed to fetch product movements' });
+
+  // Customers & Credit
+  getCustomers = () =>
+    this.request<Customer[]>('/customers', { fallbackError: 'Failed to fetch customers' });
+
+  addCustomer = (data: { name: string; phone_optional?: string; outstanding_balance?: number }) =>
+    this.request<Customer>('/customers', { method: 'POST', body: data, fallbackError: 'Failed to add customer' });
+
+  getCustomerLedger = (customerId: string) =>
+    this.request<any[]>(`/customers/${customerId}/ledger`, { withBusinessId: false, fallbackError: 'Failed to fetch customer ledger' });
+
+  recordCustomerPayment = (customerId: string, data: { amount: number; payment_method: string; notes?: string }) =>
+    this.request<any>(`/customers/${customerId}/payment`, { method: 'POST', body: data, withBusinessId: false, fallbackError: 'Failed to record customer payment' });
+
+  getPaymentReminder = (customerId: string, lang = 'Tamil') =>
+    this.request<any>(`/customers/${customerId}/reminder`, { params: { lang }, withBusinessId: false, fallbackError: 'Failed to generate reminder' });
+
+  // Expenses
+  getExpenses = (filterPeriod = 'Today', category?: string) =>
+    this.request<Expense[]>('/expenses', { params: { filter_period: filterPeriod, category }, fallbackError: 'Failed to fetch expenses' });
+
+  addExpense = (data: { category: string; amount: number; description?: string; payment_method: string }) =>
+    this.request<Expense>('/expenses', { method: 'POST', body: data, fallbackError: 'Failed to record expense' });
+
+  deleteExpense = (id: string) =>
+    this.request<any>(`/expenses/${id}`, { method: 'DELETE', withBusinessId: false, fallbackError: 'Failed to delete expense' });
+
+  // Insights & Reports
+  getInsightsReport = () =>
+    this.request<any>('/insights/report', { fallbackError: 'Failed to fetch insights report' });
+
+  queryAssistant = (question: string, businessId: string) =>
+    this.request<any>('/insights/query', { method: 'POST', body: { question, business_id: businessId }, withBusinessId: false, fallbackError: 'Failed to query assistant' });
+
+  // Notifications & Settings
+  getNotifications = () =>
+    this.request<SmartAlert[]>('/notifications', { fallbackError: 'Failed to fetch notifications' });
+
+  getSettings = () =>
+    this.request<any>('/settings', { fallbackError: 'Failed to fetch settings' });
+
+  updateSettings = (data: Record<string, unknown>) =>
+    this.request<any>('/settings', { method: 'PUT', body: data, fallbackError: 'Failed to update settings' });
+
+  resetDemo = () =>
+    this.request<any>('/settings/reset-demo', { method: 'POST', withBusinessId: false, fallbackError: 'Failed to reset demo' });
+
+  exportData = () =>
+    this.request<any>('/settings/export', { fallbackError: 'Failed to export data' });
+}
+
+export const api = new ApiClient();

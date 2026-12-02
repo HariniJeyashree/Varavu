@@ -2,18 +2,21 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import { SmartAlert } from '../types';
+import { useApp } from '../context/AppContext';
 
 export const NotificationsPage: React.FC = () => {
   const navigate = useNavigate();
+  const { setNotificationsCount } = useApp();
   const [alerts, setAlerts] = useState<SmartAlert[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
 
   useEffect(() => {
     api.getNotifications()
-      .then(setAlerts)
-      .catch(() => {})
-      .finally(() => setIsLoading(false));
-  }, []);
+      .then((data) => {
+        setAlerts(data);
+        setNotificationsCount(data.filter((a) => a.type !== 'success').length);
+      })
+      .catch(() => {});
+  }, [setNotificationsCount]);
 
   return (
     <div className="flex flex-col gap-5 pb-24 max-w-3xl mx-auto">
@@ -41,7 +44,6 @@ export const NotificationsPage: React.FC = () => {
                 : 'border-surface-container-high/60'
             }`}
           >
-            {/* Header */}
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <div
@@ -54,28 +56,19 @@ export const NotificationsPage: React.FC = () => {
                   }`}
                 >
                   <span className="material-symbols-outlined text-[20px]">
-                    {alert.type === 'warning'
-                      ? 'warning'
-                      : alert.type === 'info'
-                      ? 'credit_card'
-                      : 'notification_important'}
+                    {alert.type === 'warning' ? 'warning' : alert.type === 'info' ? 'credit_card' : 'notification_important'}
                   </span>
                 </div>
                 <div className="flex flex-col">
                   <span className="font-bold text-xs uppercase tracking-wider text-on-surface-variant">
                     {alert.category}
                   </span>
-                  <h3 className="font-headline font-bold text-sm sm:text-base text-on-surface">
-                    {alert.title}
-                  </h3>
+                  <h3 className="font-headline font-bold text-sm sm:text-base text-on-surface">{alert.title}</h3>
                 </div>
               </div>
-              <span className="text-[11px] text-on-surface-variant font-medium shrink-0">
-                {alert.timestamp}
-              </span>
+              <span className="text-[11px] text-on-surface-variant font-medium shrink-0">{alert.timestamp}</span>
             </div>
 
-            {/* Explainability Breakdown (What Happened, Why it matters, Next Action) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 text-xs">
               <div className="p-3 rounded-2xl bg-surface-container-low flex flex-col gap-1">
                 <span className="font-bold text-on-surface">What happened</span>
@@ -87,7 +80,6 @@ export const NotificationsPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Suggested Action Bar */}
             <div className="flex items-center justify-between pt-2 border-t border-surface-container-high/40 text-xs">
               <div className="flex items-center gap-1.5 text-on-surface font-medium truncate mr-2">
                 <span className="material-symbols-outlined text-[16px] text-secondary">lightbulb</span>

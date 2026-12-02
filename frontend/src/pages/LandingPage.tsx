@@ -1,12 +1,27 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 
+const LANGUAGE_EXAMPLES = [
+  { tag: 'Tamil / Tanglish', tagCls: 'text-primary', quote: '"Inniku 20 tea sale panninen."', desc: 'Records 20 cups of tea sold today' },
+  { tag: 'Hindi / Hinglish', tagCls: 'text-primary', quote: '"Aaj 20 tea sell ki."', desc: 'Records 20 cups of tea sold today' },
+  { tag: 'Credit (Udhaar)', tagCls: 'text-tertiary', quote: '"Kumar 200 rupees udhaar vachirukkar."', desc: "Updates Kumar's credit balance" },
+  { tag: 'Stock Intelligence', tagCls: 'text-secondary', quote: '"Stock la milk romba kammi irukku."', desc: 'Queries milk stock and suggests restock' },
+];
+
+const FEATURE_CARDS = [
+  { icon: 'mic', boxCls: 'bg-primary-container text-on-primary', title: 'Voice-First Bookkeeping', desc: 'Record sales, expenses, and payments in seconds without typing. Previews editable confirmation cards before saving.' },
+  { icon: 'inventory_2', boxCls: 'bg-secondary-container text-on-secondary-container', title: 'Connected Inventory', desc: 'Stock automatically deducts when sales occur. Smart alerts notify you when milk, sugar, or oil fall below safety thresholds.' },
+  { icon: 'person_book', boxCls: 'bg-tertiary-fixed text-on-tertiary-fixed', title: 'Udhaar & Credit Ledgers', desc: "Track customer debts, log partial payments, and generate friendly WhatsApp reminders in your customer's native language." },
+  { icon: 'psychology', boxCls: 'bg-surface-container text-on-surface', title: 'Business Memory & Q&A', desc: 'Ask "How much did Kumar pay today?" or "Which item sold the most this week?" and get answers from your actual shop data.' },
+  { icon: 'finance_mode', boxCls: 'bg-error-container text-on-error-container', title: 'Explainable Financials', desc: 'Clear distinction between sales revenue, cash in drawer, credit issued, COGS, and estimated net operating profit.' },
+  { icon: 'offline_bolt', boxCls: 'bg-secondary-fixed text-on-secondary-fixed', title: '100% Offline Demo Mode', desc: 'Zero API keys required to start. Includes pre-seeded Indian retail data and deterministic multilingual NLP.' },
+];
+
 export const LandingPage: React.FC = () => {
   const navigate = useNavigate();
 
   return (
     <div className="min-h-screen bg-surface flex flex-col selection:bg-primary selection:text-on-primary">
-      {/* Top Navbar */}
       <header className="sticky top-0 z-40 bg-surface/90 backdrop-blur-md border-b border-surface-container-high/60">
         <div className="max-w-7xl mx-auto h-16 px-4 md:px-8 flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -38,7 +53,6 @@ export const LandingPage: React.FC = () => {
         </div>
       </header>
 
-      {/* Hero Section */}
       <section className="relative overflow-hidden pt-12 pb-20 px-4 md:px-8 max-w-6xl mx-auto text-center flex flex-col items-center">
         <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-secondary-container text-on-secondary-container text-xs font-semibold mb-6 shadow-xs animate-fade-in">
           <span className="w-2 h-2 rounded-full bg-secondary animate-pulse"></span>
@@ -56,7 +70,6 @@ export const LandingPage: React.FC = () => {
           VARAVU helps small business owners track sales, expenses, stock and customer credit through natural voice conversations in Tamil, Hindi, and English.
         </p>
 
-        {/* Hero CTAs */}
         <div className="mt-8 flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
           <button
             onClick={() => navigate('/')}
@@ -66,10 +79,7 @@ export const LandingPage: React.FC = () => {
             <span className="material-symbols-outlined text-[20px]">arrow_forward</span>
           </button>
           <button
-            onClick={() => {
-              const el = document.getElementById('features');
-              el?.scrollIntoView({ behavior: 'smooth' });
-            }}
+            onClick={() => document.getElementById('features')?.scrollIntoView({ behavior: 'smooth' })}
             className="w-full sm:w-auto min-h-[52px] px-8 rounded-2xl bg-surface-container-lowest border border-surface-container-high text-on-surface font-headline font-semibold text-base hover:bg-surface-container transition-all flex items-center justify-center gap-2"
           >
             <span className="material-symbols-outlined text-[20px]">explore</span>
@@ -77,7 +87,6 @@ export const LandingPage: React.FC = () => {
           </button>
         </div>
 
-        {/* Interactive Voice Interactive Demonstration Preview */}
         <div className="mt-14 w-full max-w-3xl rounded-3xl bg-surface-container-lowest p-6 shadow-xl border border-surface-container-high/60 flex flex-col gap-5 text-left">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
@@ -92,17 +101,13 @@ export const LandingPage: React.FC = () => {
           </div>
 
           <div className="flex flex-col gap-3">
-            {/* User voice command */}
             <div className="flex justify-end">
               <div className="max-w-[85%] rounded-2xl rounded-tr-xs bg-primary-container text-on-primary px-4 py-3 shadow-xs">
-                <p className="text-sm font-medium">
-                  "Inniku 20 tea and 10 coffee sale panninen. Cash 500 vanginen."
-                </p>
+                <p className="text-sm font-medium">"Inniku 20 tea and 10 coffee sale panninen. Cash 500 vanginen."</p>
                 <span className="text-[10px] text-on-primary-container mt-1 block">Spoken naturally in Tanglish</span>
               </div>
             </div>
 
-            {/* Assistant response */}
             <div className="flex items-start gap-3">
               <div className="w-8 h-8 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center shrink-0 mt-1">
                 <span className="material-symbols-outlined text-[18px]">auto_awesome</span>
@@ -127,13 +132,10 @@ export const LandingPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Language Section: Natural Code-Mixed Speech */}
       <section className="py-16 px-4 md:px-8 bg-surface-container-low/60 border-y border-surface-container-high/60">
         <div className="max-w-5xl mx-auto flex flex-col md:flex-row items-center gap-10">
           <div className="flex-1 flex flex-col gap-4 text-left">
-            <span className="text-xs font-bold text-primary uppercase tracking-wider">
-              Zero Language Barriers
-            </span>
+            <span className="text-xs font-bold text-primary uppercase tracking-wider">Zero Language Barriers</span>
             <h2 className="font-headline font-bold text-3xl sm:text-4xl text-on-surface">
               Speak naturally in Tamil, Hindi or English. Mix languages the way you normally do.
             </h2>
@@ -141,52 +143,34 @@ export const LandingPage: React.FC = () => {
               Real business owners don't speak in pure textbook sentences. You mix English terms like "sale", "order", "credit", "cash", and product names with your mother tongue.
             </p>
             <div className="flex flex-col gap-2 pt-2">
-              <div className="flex items-center gap-2.5 text-sm font-semibold text-on-surface">
-                <span className="material-symbols-outlined text-primary text-[20px]">check_circle</span>
-                <span>Tamil with Tanglish code-mixing & Roman-script typing</span>
-              </div>
-              <div className="flex items-center gap-2.5 text-sm font-semibold text-on-surface">
-                <span className="material-symbols-outlined text-primary text-[20px]">check_circle</span>
-                <span>Hindi with Hinglish code-mixing & Roman-script typing</span>
-              </div>
-              <div className="flex items-center gap-2.5 text-sm font-semibold text-on-surface">
-                <span className="material-symbols-outlined text-primary text-[20px]">check_circle</span>
-                <span>Indian retail English with colloquial terms</span>
-              </div>
+              {[
+                'Tamil with Tanglish code-mixing & Roman-script typing',
+                'Hindi with Hinglish code-mixing & Roman-script typing',
+                'Indian retail English with colloquial terms',
+              ].map((line) => (
+                <div key={line} className="flex items-center gap-2.5 text-sm font-semibold text-on-surface">
+                  <span className="material-symbols-outlined text-primary text-[20px]">check_circle</span>
+                  <span>{line}</span>
+                </div>
+              ))}
             </div>
           </div>
 
           <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
-            <div className="p-4 rounded-2xl bg-surface-container-lowest border border-surface-container-high shadow-xs flex flex-col gap-2">
-              <span className="text-[11px] font-bold text-primary uppercase">Tamil / Tanglish</span>
-              <p className="text-sm font-medium text-on-surface italic">"Inniku 20 tea sale panninen."</p>
-              <span className="text-xs text-on-surface-variant">Records 20 cups of tea sold today</span>
-            </div>
-            <div className="p-4 rounded-2xl bg-surface-container-lowest border border-surface-container-high shadow-xs flex flex-col gap-2">
-              <span className="text-[11px] font-bold text-primary uppercase">Hindi / Hinglish</span>
-              <p className="text-sm font-medium text-on-surface italic">"Aaj 20 tea sell ki."</p>
-              <span className="text-xs text-on-surface-variant">Records 20 cups of tea sold today</span>
-            </div>
-            <div className="p-4 rounded-2xl bg-surface-container-lowest border border-surface-container-high shadow-xs flex flex-col gap-2">
-              <span className="text-[11px] font-bold text-tertiary uppercase">Credit (Udhaar)</span>
-              <p className="text-sm font-medium text-on-surface italic">"Kumar 200 rupees udhaar vachirukkar."</p>
-              <span className="text-xs text-on-surface-variant">Updates Kumar's credit balance</span>
-            </div>
-            <div className="p-4 rounded-2xl bg-surface-container-lowest border border-surface-container-high shadow-xs flex flex-col gap-2">
-              <span className="text-[11px] font-bold text-secondary uppercase">Stock Intelligence</span>
-              <p className="text-sm font-medium text-on-surface italic">"Stock la milk romba kammi irukku."</p>
-              <span className="text-xs text-on-surface-variant">Queries milk stock and suggests restock</span>
-            </div>
+            {LANGUAGE_EXAMPLES.map((ex) => (
+              <div key={ex.tag} className="p-4 rounded-2xl bg-surface-container-lowest border border-surface-container-high shadow-xs flex flex-col gap-2">
+                <span className={`text-[11px] font-bold uppercase ${ex.tagCls}`}>{ex.tag}</span>
+                <p className="text-sm font-medium text-on-surface italic">{ex.quote}</p>
+                <span className="text-xs text-on-surface-variant">{ex.desc}</span>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* Core Features Grid */}
       <section id="features" className="py-20 px-4 md:px-8 max-w-6xl mx-auto text-center flex flex-col gap-12">
         <div className="flex flex-col items-center gap-3">
-          <span className="text-xs font-bold text-primary uppercase tracking-wider">
-            Operational Capabilities
-          </span>
+          <span className="text-xs font-bold text-primary uppercase tracking-wider">Operational Capabilities</span>
           <h2 className="font-headline font-bold text-3xl sm:text-4xl text-on-surface">
             Everything Your Business Needs, Connected
           </h2>
@@ -196,80 +180,21 @@ export const LandingPage: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-left">
-          {/* Card 1 */}
-          <div className="p-6 rounded-3xl bg-surface-container-lowest border border-surface-container-high shadow-xs flex flex-col gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-primary-container text-on-primary flex items-center justify-center">
-              <span className="material-symbols-outlined text-[26px]">mic</span>
+          {FEATURE_CARDS.map((card) => (
+            <div key={card.title} className="p-6 rounded-3xl bg-surface-container-lowest border border-surface-container-high shadow-xs flex flex-col gap-3">
+              <div className={`w-12 h-12 rounded-2xl ${card.boxCls} flex items-center justify-center`}>
+                <span className="material-symbols-outlined text-[26px]">{card.icon}</span>
+              </div>
+              <h3 className="font-headline font-bold text-lg text-on-surface">{card.title}</h3>
+              <p className="text-sm text-on-surface-variant leading-relaxed">{card.desc}</p>
             </div>
-            <h3 className="font-headline font-bold text-lg text-on-surface">Voice-First Bookkeeping</h3>
-            <p className="text-sm text-on-surface-variant leading-relaxed">
-              Record sales, expenses, and payments in seconds without typing. Previews editable confirmation cards before saving.
-            </p>
-          </div>
-
-          {/* Card 2 */}
-          <div className="p-6 rounded-3xl bg-surface-container-lowest border border-surface-container-high shadow-xs flex flex-col gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-secondary-container text-on-secondary-container flex items-center justify-center">
-              <span className="material-symbols-outlined text-[26px]">inventory_2</span>
-            </div>
-            <h3 className="font-headline font-bold text-lg text-on-surface">Connected Inventory</h3>
-            <p className="text-sm text-on-surface-variant leading-relaxed">
-              Stock automatically deducts when sales occur. Smart alerts notify you when milk, sugar, or oil fall below safety thresholds.
-            </p>
-          </div>
-
-          {/* Card 3 */}
-          <div className="p-6 rounded-3xl bg-surface-container-lowest border border-surface-container-high shadow-xs flex flex-col gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-tertiary-fixed text-on-tertiary-fixed flex items-center justify-center">
-              <span className="material-symbols-outlined text-[26px]">person_book</span>
-            </div>
-            <h3 className="font-headline font-bold text-lg text-on-surface">Udhaar & Credit Ledgers</h3>
-            <p className="text-sm text-on-surface-variant leading-relaxed">
-              Track customer debts, log partial payments, and generate friendly WhatsApp reminders in your customer's native language.
-            </p>
-          </div>
-
-          {/* Card 4 */}
-          <div className="p-6 rounded-3xl bg-surface-container-lowest border border-surface-container-high shadow-xs flex flex-col gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-surface-container text-on-surface flex items-center justify-center">
-              <span className="material-symbols-outlined text-[26px]">psychology</span>
-            </div>
-            <h3 className="font-headline font-bold text-lg text-on-surface">Business Memory & Q&A</h3>
-            <p className="text-sm text-on-surface-variant leading-relaxed">
-              Ask "How much did Kumar pay today?" or "Which item sold the most this week?" and get answers from your actual shop data.
-            </p>
-          </div>
-
-          {/* Card 5 */}
-          <div className="p-6 rounded-3xl bg-surface-container-lowest border border-surface-container-high shadow-xs flex flex-col gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-error-container text-on-error-container flex items-center justify-center">
-              <span className="material-symbols-outlined text-[26px]">finance_mode</span>
-            </div>
-            <h3 className="font-headline font-bold text-lg text-on-surface">Explainable Financials</h3>
-            <p className="text-sm text-on-surface-variant leading-relaxed">
-              Clear distinction between sales revenue, cash in drawer, credit issued, COGS, and estimated net operating profit.
-            </p>
-          </div>
-
-          {/* Card 6 */}
-          <div className="p-6 rounded-3xl bg-surface-container-lowest border border-surface-container-high shadow-xs flex flex-col gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-secondary-fixed text-on-secondary-fixed flex items-center justify-center">
-              <span className="material-symbols-outlined text-[26px]">offline_bolt</span>
-            </div>
-            <h3 className="font-headline font-bold text-lg text-on-surface">100% Offline Demo Mode</h3>
-            <p className="text-sm text-on-surface-variant leading-relaxed">
-              Zero API keys required to start. Includes pre-seeded Indian retail data and deterministic multilingual NLP.
-            </p>
-          </div>
+          ))}
         </div>
       </section>
 
-      {/* CTA Banner */}
       <section className="py-16 px-4 md:px-8 bg-primary-container text-on-primary">
         <div className="max-w-4xl mx-auto text-center flex flex-col items-center gap-6">
-          <h2 className="font-headline font-extrabold text-3xl sm:text-4xl">
-            Start Running Your Business with Voice
-          </h2>
+          <h2 className="font-headline font-extrabold text-3xl sm:text-4xl">Start Running Your Business with Voice</h2>
           <p className="text-base text-on-primary-container max-w-xl">
             Join the new wave of Indian micro-merchants simplifying bookkeeping through conversation.
           </p>
@@ -282,7 +207,6 @@ export const LandingPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Footer */}
       <footer className="py-8 px-4 text-center text-xs text-on-surface-variant border-t border-surface-container-high/60">
         <p>© 2026 VARAVU. Your Entire Business, Managed by Voice. Built for Indian Micro and Small Businesses.</p>
       </footer>

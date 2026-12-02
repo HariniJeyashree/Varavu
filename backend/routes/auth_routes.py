@@ -1,37 +1,35 @@
 import uuid
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from database import get_db
 from models import Business, Product
 from schemas import BusinessCreate, BusinessOut
 from seed_data import DEMO_BUSINESS_ID, seed_database
+from services import BaseService
 
 router = APIRouter(prefix="/api/auth", tags=["Auth & Onboarding"])
 
+
 @router.post("/demo-login", response_model=BusinessOut)
 def demo_login(db: Session = Depends(get_db)):
-    """Log in to the realistic pre-configured Demo shop."""
-    biz = db.query(Business).filter(Business.id == DEMO_BUSINESS_ID).first()
-    if not biz:
-        biz = seed_database(db)
-    return biz
+    """Log in to the pre-configured Demo shop."""
+    return BaseService(db, DEMO_BUSINESS_ID).ensure_business()
+
 
 @router.post("/onboarding", response_model=BusinessOut)
 def onboarding(data: BusinessCreate, db: Session = Depends(get_db)):
-    """Configure a new business during onboarding."""
-    biz_id = str(uuid.uuid4())
+    """Configure a new business and pre-populate starter inventory."""
     biz = Business(
-        id=biz_id,
+        id=str(uuid.uuid4()),
         business_name=data.business_name,
         business_type=data.business_type,
         owner_name=data.owner_name,
         preferred_language=data.preferred_language,
-        currency=data.currency or "INR"
+        currency=data.currency or "INR",
     )
     db.add(biz)
     db.flush()
 
-    # Pre-populate basic starter products based on business type
     if "tea" in data.business_type.lower():
         starters = [
             ("Tea", "Beverages", 10.0, 4.0, 100.0, 20.0, "cup"),
@@ -48,26 +46,17 @@ def onboarding(data: BusinessCreate, db: Session = Depends(get_db)):
         ]
 
     for name, cat, sp, pp, stk, th, unit in starters:
-        prod = Product(
-            id=str(uuid.uuid4()),
-            business_id=biz.id,
-            name=name,
-            category=cat,
-            selling_price=sp,
-            purchase_price=pp,
-            current_stock=stk,
-            low_stock_threshold=th,
-            unit=unit
-        )
-        db.add(prod)
+        db.add(Product(
+            id=str(uuid.uuid4()), business_id=biz.id, name=name, category=cat,
+            selling_price=sp, purchase_price=pp, current_stock=stk,
+            low_stock_threshold=th, unit=unit,
+        ))
 
     db.commit()
     db.refresh(biz)
     return biz
 
+
 @router.get("/current", response_model=BusinessOut)
 def get_current_business(business_id: str = DEMO_BUSINESS_ID, db: Session = Depends(get_db)):
-    biz = db.query(Business).filter(Business.id == business_id).first()
-    if not biz:
-        biz = seed_database(db)
-    return biz
+    return BaseService(db, business_id).ensure_business()

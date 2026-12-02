@@ -1,7 +1,15 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { api } from '../api/client';
+import { api, DEFAULT_BUSINESS_ID } from '../api/client';
 import { useApp } from '../context/AppContext';
+import { LANG_CONFIG, LangCode } from '../utils/helpers';
+
+const BUSINESS_TYPES = [
+  { type: 'Tea Stall', icon: 'local_cafe' },
+  { type: 'Kirana Store', icon: 'shopping_basket' },
+  { type: 'Street Vendor', icon: 'bakery_dining' },
+  { type: 'Small Retailer', icon: 'store' },
+];
 
 export const OnboardingPage: React.FC = () => {
   const navigate = useNavigate();
@@ -9,16 +17,9 @@ export const OnboardingPage: React.FC = () => {
 
   const [shopName, setShopName] = useState('');
   const [ownerName, setOwnerName] = useState('');
-  const [selectedLang, setSelectedLang] = useState<'ta' | 'hi' | 'en'>('ta');
+  const [selectedLang, setSelectedLang] = useState<LangCode>('ta');
   const [businessType, setBusinessType] = useState('Tea Stall');
   const [isLoading, setIsLoading] = useState(false);
-
-  const businessTypes = [
-    { type: 'Tea Stall', icon: 'local_cafe' },
-    { type: 'Kirana Store', icon: 'shopping_basket' },
-    { type: 'Street Vendor', icon: 'bakery_dining' },
-    { type: 'Small Retailer', icon: 'store' },
-  ];
 
   const handleStartBusiness = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -33,10 +34,11 @@ export const OnboardingPage: React.FC = () => {
         business_name: shopName.trim(),
         owner_name: ownerName.trim() || 'Shop Owner',
         business_type: businessType,
-        preferred_language: selectedLang === 'ta' ? 'Tamil' : selectedLang === 'hi' ? 'Hindi' : 'English'
+        preferred_language: LANG_CONFIG[selectedLang].backendName,
       });
       setBusiness(biz);
       setLanguage(selectedLang);
+      await refreshData();
       showToast(`Welcome! ${biz.business_name} is ready.`, 'success');
       navigate('/');
     } catch (err: any) {
@@ -49,12 +51,14 @@ export const OnboardingPage: React.FC = () => {
   const handleDemoLogin = async () => {
     setIsLoading(true);
     try {
+      api.setBusinessId(DEFAULT_BUSINESS_ID);
       const biz = await api.demoLogin();
       setBusiness(biz);
       setLanguage('ta');
+      await refreshData();
       showToast('Welcome to Sri Murugan Tea & Kirana Demo!', 'success');
       navigate('/');
-    } catch (err: any) {
+    } catch {
       showToast('Demo login failed', 'error');
     } finally {
       setIsLoading(false);
@@ -64,7 +68,6 @@ export const OnboardingPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-surface flex flex-col justify-center items-center p-4 sm:p-6">
       <div className="w-full max-w-md bg-surface-container-lowest rounded-3xl p-6 sm:p-8 shadow-xl border border-surface-container-high/60 flex flex-col gap-6">
-        {/* Step Indicator */}
         <div className="flex items-center justify-between">
           <div className="flex flex-col gap-1 flex-1 mr-4">
             <div className="flex items-center justify-between text-xs font-semibold">
@@ -78,26 +81,19 @@ export const OnboardingPage: React.FC = () => {
               <div className="w-1/4 h-full bg-surface-container-highest rounded-full"></div>
             </div>
           </div>
-          <button
-            onClick={handleDemoLogin}
-            className="text-xs font-bold text-on-surface-variant hover:text-primary transition-colors px-2 py-1"
-          >
+          <button onClick={handleDemoLogin} className="text-xs font-bold text-on-surface-variant hover:text-primary transition-colors px-2 py-1">
             Skip
           </button>
         </div>
 
-        {/* Brand & Greeting */}
         <div className="flex flex-col items-center text-center gap-2">
           <div className="w-16 h-16 rounded-2xl bg-primary text-on-primary flex items-center justify-center font-headline font-extrabold text-2xl shadow-md">
             V
           </div>
           <h1 className="font-headline font-extrabold text-2xl text-on-surface">VARAVU</h1>
-          <p className="text-xs text-on-surface-variant font-medium">
-            Your Entire Business, Managed by Voice
-          </p>
+          <p className="text-xs text-on-surface-variant font-medium">Your Entire Business, Managed by Voice</p>
         </div>
 
-        {/* Welcoming Banner */}
         <div className="p-4 rounded-2xl bg-secondary-container/60 text-on-secondary-container flex items-center gap-3">
           <span className="material-symbols-outlined text-[24px] text-secondary">wb_sunny</span>
           <div className="flex flex-col">
@@ -106,9 +102,7 @@ export const OnboardingPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Form */}
         <form onSubmit={handleStartBusiness} className="flex flex-col gap-4">
-          {/* Language Selector */}
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-on-surface">Speak in your language</label>
@@ -117,43 +111,27 @@ export const OnboardingPage: React.FC = () => {
               </span>
             </div>
             <div className="grid grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={() => setSelectedLang('ta')}
-                className={`py-2.5 rounded-xl text-xs font-bold transition-all ${
-                  selectedLang === 'ta'
-                    ? 'bg-primary-container text-on-primary shadow-sm'
-                    : 'bg-surface-container-low text-on-surface hover:bg-surface-container'
-                }`}
-              >
-                தமிழ் (Tamil)
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedLang('hi')}
-                className={`py-2.5 rounded-xl text-xs font-bold transition-all ${
-                  selectedLang === 'hi'
-                    ? 'bg-primary-container text-on-primary shadow-sm'
-                    : 'bg-surface-container-low text-on-surface hover:bg-surface-container'
-                }`}
-              >
-                हिन्दी (Hindi)
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedLang('en')}
-                className={`py-2.5 rounded-xl text-xs font-bold transition-all ${
-                  selectedLang === 'en'
-                    ? 'bg-primary-container text-on-primary shadow-sm'
-                    : 'bg-surface-container-low text-on-surface hover:bg-surface-container'
-                }`}
-              >
-                English
-              </button>
+              {([
+                { code: 'ta', text: 'தமிழ் (Tamil)' },
+                { code: 'hi', text: 'हिन्दी (Hindi)' },
+                { code: 'en', text: 'English' },
+              ] as { code: LangCode; text: string }[]).map((l) => (
+                <button
+                  key={l.code}
+                  type="button"
+                  onClick={() => setSelectedLang(l.code)}
+                  className={`py-2.5 rounded-xl text-xs font-bold transition-all ${
+                    selectedLang === l.code
+                      ? 'bg-primary-container text-on-primary shadow-sm'
+                      : 'bg-surface-container-low text-on-surface hover:bg-surface-container'
+                  }`}
+                >
+                  {l.text}
+                </button>
+              ))}
             </div>
           </div>
 
-          {/* Shop Name */}
           <div className="flex flex-col gap-1">
             <label className="text-xs font-semibold text-on-surface-variant">Shop Name</label>
             <div className="flex items-center bg-surface-container-low rounded-xl px-3.5 min-h-[48px] focus-within:ring-2 focus-within:ring-primary/20">
@@ -169,7 +147,6 @@ export const OnboardingPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Owner Name */}
           <div className="flex flex-col gap-1">
             <div className="flex items-center justify-between">
               <label className="text-xs font-semibold text-on-surface-variant">Owner Name</label>
@@ -187,11 +164,10 @@ export const OnboardingPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Business Type */}
           <div className="flex flex-col gap-2">
             <label className="text-xs font-semibold text-on-surface-variant">Business Type</label>
             <div className="grid grid-cols-2 gap-2">
-              {businessTypes.map((bt) => (
+              {BUSINESS_TYPES.map((bt) => (
                 <button
                   key={bt.type}
                   type="button"
@@ -209,7 +185,6 @@ export const OnboardingPage: React.FC = () => {
             </div>
           </div>
 
-          {/* CTAs */}
           <div className="flex flex-col gap-2.5 pt-2">
             <button
               type="submit"

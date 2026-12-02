@@ -1,9 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { api } from '../api/client';
+import { api, DEFAULT_BUSINESS_ID } from '../api/client';
 import { useApp } from '../context/AppContext';
+import { LANG_CONFIG, LangCode } from '../utils/helpers';
+
+const LANG_DESCRIPTIONS: Record<LangCode, string> = {
+  ta: 'Includes natural Tanglish speech & Roman-script typing',
+  hi: 'Includes natural Hinglish speech & Roman-script typing',
+  en: 'Standard Indian retail terminology',
+};
 
 export const SettingsPage: React.FC = () => {
-  const { business, language, setLanguage, isDemoMode, showToast, refreshData } = useApp();
+  const { business, setBusiness, language, setLanguage, isDemoMode, showToast, refreshData } = useApp();
 
   const [settingsData, setSettingsData] = useState<any | null>(null);
   const [shopName, setShopName] = useState(business?.business_name || '');
@@ -14,7 +21,15 @@ export const SettingsPage: React.FC = () => {
 
   useEffect(() => {
     api.getSettings().then(setSettingsData).catch(() => {});
-  }, []);
+  }, [business?.id]);
+
+  useEffect(() => {
+    if (business) {
+      setShopName(business.business_name);
+      setOwnerName(business.owner_name);
+      setBusinessType(business.business_type);
+    }
+  }, [business]);
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -23,7 +38,7 @@ export const SettingsPage: React.FC = () => {
       await api.updateSettings({
         business_name: shopName,
         owner_name: ownerName,
-        business_type: businessType
+        business_type: businessType,
       });
       showToast('Shop profile updated successfully', 'success');
       await refreshData();
@@ -41,6 +56,9 @@ export const SettingsPage: React.FC = () => {
     setIsResetting(true);
     try {
       await api.resetDemo();
+      api.setBusinessId(DEFAULT_BUSINESS_ID);
+      const biz = await api.demoLogin();
+      setBusiness(biz);
       showToast('Demo data reset successfully!', 'success');
       await refreshData();
     } catch (err: any) {
@@ -61,7 +79,7 @@ export const SettingsPage: React.FC = () => {
       a.click();
       URL.revokeObjectURL(url);
       showToast('Export downloaded successfully', 'success');
-    } catch (err) {
+    } catch {
       showToast('Export failed', 'error');
     }
   };
@@ -75,7 +93,6 @@ export const SettingsPage: React.FC = () => {
         </span>
       </div>
 
-      {/* Language Preferences Card */}
       <section className="p-5 sm:p-6 rounded-3xl bg-surface-container-lowest border border-surface-container-high/60 shadow-xs flex flex-col gap-4">
         <div className="flex items-center gap-2.5">
           <span className="material-symbols-outlined text-primary text-[24px]">translate</span>
@@ -88,54 +105,29 @@ export const SettingsPage: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <button
-            type="button"
-            onClick={() => setLanguage('ta')}
-            className={`p-3.5 rounded-2xl border text-left flex flex-col gap-1 transition-all ${
-              language === 'ta'
-                ? 'bg-primary-container text-on-primary border-primary-container shadow-sm'
-                : 'bg-surface-container-low text-on-surface border-surface-container-high hover:bg-surface-container'
-            }`}
-          >
-            <span className="font-headline font-bold text-sm">தமிழ் / Tamil</span>
-            <span className={`text-xs ${language === 'ta' ? 'text-on-primary-container' : 'text-on-surface-variant'}`}>
-              Includes natural Tanglish speech & Roman-script typing
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setLanguage('hi')}
-            className={`p-3.5 rounded-2xl border text-left flex flex-col gap-1 transition-all ${
-              language === 'hi'
-                ? 'bg-primary-container text-on-primary border-primary-container shadow-sm'
-                : 'bg-surface-container-low text-on-surface border-surface-container-high hover:bg-surface-container'
-            }`}
-          >
-            <span className="font-headline font-bold text-sm">हिन्दी / Hindi</span>
-            <span className={`text-xs ${language === 'hi' ? 'text-on-primary-container' : 'text-on-surface-variant'}`}>
-              Includes natural Hinglish speech & Roman-script typing
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setLanguage('en')}
-            className={`p-3.5 rounded-2xl border text-left flex flex-col gap-1 transition-all ${
-              language === 'en'
-                ? 'bg-primary-container text-on-primary border-primary-container shadow-sm'
-                : 'bg-surface-container-low text-on-surface border-surface-container-high hover:bg-surface-container'
-            }`}
-          >
-            <span className="font-headline font-bold text-sm">English</span>
-            <span className={`text-xs ${language === 'en' ? 'text-on-primary-container' : 'text-on-surface-variant'}`}>
-              Standard Indian retail terminology
-            </span>
-          </button>
+          {(['ta', 'hi', 'en'] as LangCode[]).map((code) => {
+            const active = language === code;
+            return (
+              <button
+                key={code}
+                type="button"
+                onClick={() => setLanguage(code)}
+                className={`p-3.5 rounded-2xl border text-left flex flex-col gap-1 transition-all ${
+                  active
+                    ? 'bg-primary-container text-on-primary border-primary-container shadow-sm'
+                    : 'bg-surface-container-low text-on-surface border-surface-container-high hover:bg-surface-container'
+                }`}
+              >
+                <span className="font-headline font-bold text-sm">{LANG_CONFIG[code].nativeLabel}</span>
+                <span className={`text-xs ${active ? 'text-on-primary-container' : 'text-on-surface-variant'}`}>
+                  {LANG_DESCRIPTIONS[code]}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </section>
 
-      {/* Shop Profile Form */}
       <section className="p-5 sm:p-6 rounded-3xl bg-surface-container-lowest border border-surface-container-high/60 shadow-xs flex flex-col gap-4">
         <h2 className="font-headline font-bold text-base text-on-surface">Business Profile</h2>
 
@@ -181,7 +173,6 @@ export const SettingsPage: React.FC = () => {
         </form>
       </section>
 
-      {/* System Status & AI Connection */}
       <section className="p-5 sm:p-6 rounded-3xl bg-surface-container-lowest border border-surface-container-high/60 shadow-xs flex flex-col gap-3">
         <h2 className="font-headline font-bold text-base text-on-surface">API & Architecture Status</h2>
 
@@ -213,14 +204,12 @@ export const SettingsPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Currency & Security */}
         <div className="flex items-center justify-between text-xs text-on-surface-variant pt-2 border-t border-surface-container-high/40">
           <span>Operating Currency: <strong className="text-on-surface">INR (₹)</strong></span>
           <span>Database: <strong className="text-on-surface">SQLAlchemy Local DB</strong></span>
         </div>
       </section>
 
-      {/* Data Backup & Demo Reset Actions */}
       <section className="p-5 sm:p-6 rounded-3xl bg-surface-container-lowest border border-surface-container-high/60 shadow-xs flex flex-col gap-3">
         <h2 className="font-headline font-bold text-base text-on-surface">Data Management</h2>
 

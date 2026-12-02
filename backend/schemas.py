@@ -1,17 +1,24 @@
-from typing import List, Optional, Any
 from datetime import datetime
-from pydantic import BaseModel, Field
+from typing import Any, List, Optional
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class ORMModel(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
 
 # --- Business Schemas ---
 class BusinessBase(BaseModel):
     business_name: str
     business_type: str = "Tea Stall & Kirana"
     owner_name: str
-    preferred_language: str = "Tamil"  # Options: Tamil (Tanglish), Hindi (Hinglish), English
+    preferred_language: str = "Tamil"
     currency: str = "INR"
+
 
 class BusinessCreate(BusinessBase):
     pass
+
 
 class BusinessUpdate(BaseModel):
     business_name: Optional[str] = None
@@ -20,12 +27,10 @@ class BusinessUpdate(BaseModel):
     preferred_language: Optional[str] = None
     currency: Optional[str] = None
 
-class BusinessOut(BusinessBase):
+
+class BusinessOut(ORMModel, BusinessBase):
     id: str
     created_at: datetime
-
-    class Config:
-        from_attributes = True
 
 
 # --- Product Schemas ---
@@ -38,8 +43,10 @@ class ProductBase(BaseModel):
     low_stock_threshold: float = Field(ge=0, default=5.0)
     unit: str = "piece"
 
+
 class ProductCreate(ProductBase):
     pass
+
 
 class ProductUpdate(BaseModel):
     name: Optional[str] = None
@@ -50,19 +57,18 @@ class ProductUpdate(BaseModel):
     low_stock_threshold: Optional[float] = None
     unit: Optional[str] = None
 
+
 class ProductRestock(BaseModel):
     quantity: float = Field(gt=0)
     purchase_price: Optional[float] = None
     notes: Optional[str] = None
 
-class ProductOut(ProductBase):
+
+class ProductOut(ORMModel, ProductBase):
     id: str
     business_id: str
     created_at: datetime
     is_low_stock: bool = False
-
-    class Config:
-        from_attributes = True
 
 
 # --- Customer Schemas ---
@@ -71,29 +77,30 @@ class CustomerBase(BaseModel):
     phone_optional: Optional[str] = None
     outstanding_balance: float = 0.0
 
+
 class CustomerCreate(CustomerBase):
     pass
+
 
 class CustomerUpdate(BaseModel):
     name: Optional[str] = None
     phone_optional: Optional[str] = None
     outstanding_balance: Optional[float] = None
 
-class CustomerOut(CustomerBase):
+
+class CustomerOut(ORMModel, CustomerBase):
     id: str
     business_id: str
     created_at: datetime
 
-    class Config:
-        from_attributes = True
 
 class CustomerPaymentRecord(BaseModel):
     amount: float = Field(gt=0)
-    payment_method: str = "cash"  # "cash", "upi", "other"
+    payment_method: str = "cash"
     notes: Optional[str] = None
 
 
-# --- Transaction Item Schemas ---
+# --- Transaction Schemas ---
 class TransactionItemBase(BaseModel):
     product_id: Optional[str] = None
     product_name: Optional[str] = None
@@ -101,33 +108,33 @@ class TransactionItemBase(BaseModel):
     unit_price: float = Field(ge=0, default=0.0)
     subtotal: float = Field(ge=0, default=0.0)
 
+
 class TransactionItemCreate(TransactionItemBase):
     pass
 
-class TransactionItemOut(TransactionItemBase):
+
+class TransactionItemOut(ORMModel, TransactionItemBase):
     id: str
     transaction_id: str
 
-    class Config:
-        from_attributes = True
 
-
-# --- Transaction Schemas ---
 class TransactionBase(BaseModel):
-    type: str  # "sale", "credit_sale", "payment_received"
+    type: str
     total_amount: float = Field(ge=0)
     payment_method: str = "cash"
     amount_paid: float = 0.0
     amount_due: float = 0.0
     customer_id_optional: Optional[str] = None
     notes: Optional[str] = None
-    source: str = "voice"  # "voice", "manual", "demo"
+    source: str = "voice"
     original_transcript: Optional[str] = None
+
 
 class TransactionCreate(TransactionBase):
     items: List[TransactionItemCreate] = []
 
-class TransactionOut(TransactionBase):
+
+class TransactionOut(ORMModel, TransactionBase):
     id: str
     business_id: str
     status: str
@@ -135,31 +142,26 @@ class TransactionOut(TransactionBase):
     customer_name: Optional[str] = None
     items: List[TransactionItemOut] = []
 
-    class Config:
-        from_attributes = True
 
-
-# --- Expense Schemas ---
+# --- Expense, Ledger, Movement, Audit ---
 class ExpenseBase(BaseModel):
     category: str = "other"
     amount: float = Field(gt=0)
     description: Optional[str] = None
     payment_method: str = "cash"
 
+
 class ExpenseCreate(ExpenseBase):
     pass
 
-class ExpenseOut(ExpenseBase):
+
+class ExpenseOut(ORMModel, ExpenseBase):
     id: str
     business_id: str
     created_at: datetime
 
-    class Config:
-        from_attributes = True
 
-
-# --- Credit Ledger Schemas ---
-class CreditLedgerOut(BaseModel):
+class CreditLedgerOut(ORMModel):
     id: str
     business_id: str
     customer_id: str
@@ -170,12 +172,8 @@ class CreditLedgerOut(BaseModel):
     description: Optional[str] = None
     created_at: datetime
 
-    class Config:
-        from_attributes = True
 
-
-# --- Inventory Movement Schemas ---
-class InventoryMovementOut(BaseModel):
+class InventoryMovementOut(ORMModel):
     id: str
     business_id: str
     product_id: str
@@ -186,12 +184,8 @@ class InventoryMovementOut(BaseModel):
     notes: Optional[str] = None
     created_at: datetime
 
-    class Config:
-        from_attributes = True
 
-
-# --- Audit Log Schemas ---
-class AuditLogOut(BaseModel):
+class AuditLogOut(ORMModel):
     id: str
     business_id: str
     action: str
@@ -200,11 +194,8 @@ class AuditLogOut(BaseModel):
     details: Optional[str] = None
     created_at: datetime
 
-    class Config:
-        from_attributes = True
 
-
-# --- Voice Assistant Schemas ---
+# --- Voice Assistant ---
 class ExtractedItem(BaseModel):
     product_name: str
     product_id: Optional[str] = None
@@ -215,16 +206,18 @@ class ExtractedItem(BaseModel):
     matched: bool = False
     confidence: float = 1.0
 
+
 class VoiceProcessRequest(BaseModel):
     business_id: str
     transcript: Optional[str] = None
     audio_base64: Optional[str] = None
     audio_mime: Optional[str] = None
-    language_hint: Optional[str] = "ta"  # "ta" (Tamil/Tanglish), "hi" (Hindi/Hinglish), "en" (English)
+    language_hint: Optional[str] = "ta"
     simulation_id: Optional[str] = None
 
+
 class VoiceProcessResponse(BaseModel):
-    intent: str  # "record_sale", "record_expense", "record_credit", "record_payment", "query_business", "query_stock", "unknown"
+    intent: str
     language: str
     speech_style: str = "code_mixed"
     original_transcript: str
@@ -247,6 +240,7 @@ class VoiceProcessResponse(BaseModel):
     warnings: List[str] = []
     query_answer: Optional[dict] = None
 
+
 class VoiceConfirmRequest(BaseModel):
     business_id: str
     intent: str
@@ -264,12 +258,13 @@ class VoiceConfirmRequest(BaseModel):
     expense_description: Optional[str] = None
 
 
-# --- Dashboard and Analytics Schemas ---
+# --- Dashboard & Q&A ---
 class DaySales(BaseModel):
     day: str
     date: str
     amount: float
     order_count: int
+
 
 class TopProduct(BaseModel):
     product_id: str
@@ -278,11 +273,6 @@ class TopProduct(BaseModel):
     revenue: float
     unit: str
 
-class SlowMovingProduct(BaseModel):
-    product_id: str
-    product_name: str
-    current_stock: float
-    days_without_sale: int
 
 class DashboardSummaryResponse(BaseModel):
     business_name: str
@@ -301,12 +291,14 @@ class DashboardSummaryResponse(BaseModel):
     top_products: List[TopProduct]
     ai_insight: str
     pending_actions: List[str]
-    ai_status: str  # "demo_mode" or "connected"
+    ai_status: str
+
 
 class BusinessQueryRequest(BaseModel):
     business_id: str
     question: str
     language_hint: Optional[str] = "en"
+
 
 class BusinessQueryResponse(BaseModel):
     question: str

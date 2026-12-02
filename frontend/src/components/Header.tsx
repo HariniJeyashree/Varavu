@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
+import { LANG_CONFIG, LangCode } from '../utils/helpers';
 
 export const Header: React.FC = () => {
   const { business, language, setLanguage, languageLabel, isDemoMode, notificationsCount } = useApp();
@@ -13,11 +14,7 @@ export const Header: React.FC = () => {
   return (
     <header className="fixed top-0 inset-x-0 z-40 bg-surface/90 backdrop-blur-md border-b border-surface-container-high/60 shadow-[0_1px_8px_rgba(0,0,0,0.03)]">
       <div className="max-w-7xl mx-auto h-16 px-4 md:px-6 flex items-center justify-between gap-3">
-        {/* Brand & Shop Title */}
-        <div 
-          onClick={() => navigate('/')} 
-          className="flex items-center gap-3 cursor-pointer min-w-0 group"
-        >
+        <div onClick={() => navigate('/')} className="flex items-center gap-3 cursor-pointer min-w-0 group">
           <div className="w-9 h-9 rounded-xl bg-primary text-on-primary flex items-center justify-center font-bold text-lg shadow-sm group-hover:scale-105 transition-transform">
             V
           </div>
@@ -37,9 +34,7 @@ export const Header: React.FC = () => {
           </div>
         </div>
 
-        {/* Center / Right controls */}
         <div className="flex items-center gap-2 shrink-0">
-          {/* Public Landing Link */}
           {!isLanding && (
             <button
               onClick={() => navigate('/landing')}
@@ -50,7 +45,6 @@ export const Header: React.FC = () => {
             </button>
           )}
 
-          {/* Language Selector Pill */}
           <div className="relative">
             <button
               onClick={() => setShowLangMenu(!showLangMenu)}
@@ -68,44 +62,27 @@ export const Header: React.FC = () => {
                 <div className="px-3 py-1.5 text-[11px] font-semibold text-on-surface-variant uppercase tracking-wider">
                   Supported Languages
                 </div>
-                <button
-                  onClick={() => { setLanguage('ta'); setShowLangMenu(false); }}
-                  className={`flex flex-col text-left px-3 py-2 rounded-xl text-xs transition-colors ${
-                    language === 'ta' ? 'bg-primary-container text-on-primary' : 'hover:bg-surface-container-low text-on-surface'
-                  }`}
-                >
-                  <span className="font-semibold">தமிழ் / Tamil (Tanglish)</span>
-                  <span className={`text-[11px] ${language === 'ta' ? 'text-on-primary-container' : 'text-on-surface-variant'}`}>
-                    Natural Tamil-English code-mixing
-                  </span>
-                </button>
-                <button
-                  onClick={() => { setLanguage('hi'); setShowLangMenu(false); }}
-                  className={`flex flex-col text-left px-3 py-2 rounded-xl text-xs transition-colors ${
-                    language === 'hi' ? 'bg-primary-container text-on-primary' : 'hover:bg-surface-container-low text-on-surface'
-                  }`}
-                >
-                  <span className="font-semibold">हिन्दी / Hindi (Hinglish)</span>
-                  <span className={`text-[11px] ${language === 'hi' ? 'text-on-primary-container' : 'text-on-surface-variant'}`}>
-                    Natural Hindi-English code-mixing
-                  </span>
-                </button>
-                <button
-                  onClick={() => { setLanguage('en'); setShowLangMenu(false); }}
-                  className={`flex flex-col text-left px-3 py-2 rounded-xl text-xs transition-colors ${
-                    language === 'en' ? 'bg-primary-container text-on-primary' : 'hover:bg-surface-container-low text-on-surface'
-                  }`}
-                >
-                  <span className="font-semibold">English</span>
-                  <span className={`text-[11px] ${language === 'en' ? 'text-on-primary-container' : 'text-on-surface-variant'}`}>
-                    Standard retail vocabulary
-                  </span>
-                </button>
+                {(['ta', 'hi', 'en'] as LangCode[]).map((code) => {
+                  const cfg = LANG_CONFIG[code];
+                  const selected = language === code;
+                  return (
+                    <button
+                      key={code}
+                      onClick={() => { setLanguage(code); setShowLangMenu(false); }}
+                      className={`flex flex-col text-left px-3 py-2 rounded-xl text-xs transition-colors ${selected ? 'bg-primary-container text-on-primary' : 'hover:bg-surface-container-low text-on-surface'
+                        }`}
+                    >
+                      <span className="font-semibold">{cfg.shortLabel}</span>
+                      <span className={`text-[11px] ${selected ? 'text-on-primary-container' : 'text-on-surface-variant'}`}>
+                        {cfg.subtitle}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>
 
-          {/* Notifications Button */}
           <button
             onClick={() => navigate('/notifications')}
             className="relative w-10 h-10 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low transition-colors"
@@ -117,7 +94,6 @@ export const Header: React.FC = () => {
             )}
           </button>
 
-          {/* Profile / Settings Button */}
           <button
             onClick={() => navigate('/settings')}
             className="w-9 h-9 rounded-full bg-primary-container text-on-primary flex items-center justify-center hover:opacity-90 active:scale-95 transition-all"

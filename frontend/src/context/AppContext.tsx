@@ -1,12 +1,13 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { Business, VoiceProcessResponse } from '../types';
-import { api } from '../api/client';
+import { api, DEFAULT_BUSINESS_ID } from '../api/client';
+import { LANG_CONFIG, LangCode } from '../utils/helpers';
 
 interface AppContextType {
   business: Business | null;
   setBusiness: (biz: Business | null) => void;
-  language: 'ta' | 'hi' | 'en';
-  setLanguage: (lang: 'ta' | 'hi' | 'en') => void;
+  language: LangCode;
+  setLanguage: (lang: LangCode) => void;
   languageLabel: string;
   isVoiceOpen: boolean;
   setIsVoiceOpen: (open: boolean) => void;
@@ -23,62 +24,61 @@ interface AppContextType {
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [business, setBusiness] = useState<Business | null>(null);
-  const [language, setLanguageState] = useState<'ta' | 'hi' | 'en'>('ta');
+  const [business, setBusinessState] = useState<Business | null>(null);
+  const [language, setLanguageState] = useState<LangCode>(() => {
+    const saved = localStorage.getItem('varavu_lang') as LangCode | null;
+    return saved && saved in LANG_CONFIG ? saved : 'ta';
+  });
   const [isVoiceOpen, setIsVoiceOpen] = useState(false);
   const [pendingConfirmation, setPendingConfirmation] = useState<VoiceProcessResponse | null>(null);
-  const [notificationsCount, setNotificationsCount] = useState(3);
+  const [notificationsCount, setNotificationsCount] = useState(0);
   const [isDemoMode, setIsDemoMode] = useState(true);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
 
-  const showToast = (message: string, type: 'success' | 'error' | 'info' = 'success') => {
+  const setBusiness = useCallback((biz: Business | null) => {
+    if (biz?.id) api.setBusinessId(biz.id);
+    setBusinessState(biz);
+  }, []);
+
+  const showToast = useCallback((message: string, type: 'success' | 'error' | 'info' = 'success') => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 3500);
-  };
+  }, []);
 
-  const setLanguage = (lang: 'ta' | 'hi' | 'en') => {
+  const setLanguage = useCallback((lang: LangCode) => {
     setLanguageState(lang);
     localStorage.setItem('varavu_lang', lang);
-  };
+    api.updateSettings({ preferred_language: LANG_CONFIG[lang].backendName }).catch(() => { });
+  }, []);
 
-  const getLanguageLabel = () => {
-    switch (language) {
-      case 'ta':
-        return 'Tamil + English (Tanglish)';
-      case 'hi':
-        return 'Hindi + English (Hinglish)';
-      case 'en':
-      default:
-        return 'English';
-    }
-  };
-
-  const refreshData = async () => {
+  const refreshData = useCallback(async () => {
     try {
-      const biz = await api.getCurrentBusiness();
+      const [biz, settings, alerts] = await Promise.all([
+        api.getCurrentBusiness(),
+        api.getSettings(),
+        api.getNotifications().catch(() => []),
+      ]);
       setBusiness(biz);
-      const settings = await api.getSettings();
       setIsDemoMode(settings.api_status?.demo_mode ?? true);
-    } catch (err) {
+      setNotificationsCount(alerts.length);
+    } catch {
       console.warn('Backend not yet reachable, using default demo store state');
-      setBusiness({
-        id: 'demo-biz-varavu-001',
+      setBusinessState({
+        id: DEFAULT_BUSINESS_ID,
         business_name: 'Sri Murugan Tea & Kirana',
         business_type: 'Tea Stall & Kirana Store',
         owner_name: 'Karthik Pandian',
         preferred_language: 'Tamil',
         currency: 'INR',
-        created_at: new Date().toISOString()
+        created_at: new Date().toISOString(),
       });
       setIsDemoMode(true);
     }
-  };
+  }, [setBusiness]);
 
   useEffect(() => {
-    const saved = localStorage.getItem('varavu_lang') as 'ta' | 'hi' | 'en';
-    if (saved) setLanguageState(saved);
-    refreshData();
-  }, []);
+    void refreshData();
+  }, [refreshData]);
 
   return (
     <AppContext.Provider
@@ -87,7 +87,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setBusiness,
         language,
         setLanguage,
-        languageLabel: getLanguageLabel(),
+        languageLabel: LANG_CONFIG[language].label,
         isVoiceOpen,
         setIsVoiceOpen,
         pendingConfirmation,
@@ -97,7 +97,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         isDemoMode,
         toast,
         showToast,
-        refreshData
+        refreshData,
       }}
     >
       {children}
